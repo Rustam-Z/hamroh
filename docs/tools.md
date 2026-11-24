@@ -238,6 +238,12 @@ Changes to either take effect on container restart.
   skipped at boot — preserving today's "credentials missing → MCP
   not spawned" semantics.
 * `enabled: false` skips the MCP even if its `${VAR}` refs resolve.
+* `audience` — which chats get the MCP, the same words as a tool's
+  audience: `shared` (default: groups and ordinary DMs), `private`
+  (only [private chats](private-chats.md)) or `both`. A private chat
+  gets no external MCP unless it says `private` or `both`. Use
+  `private` for the business's own system whose data must not reach a
+  group; never open a general MCP (GitHub, the web) to private chats.
 * `extensions` — importable Python packages that add this bot's own
   tools and owner commands. See "Extensions" below.
 * A missing `plugins.json` boots with empty plugins (locked-down).

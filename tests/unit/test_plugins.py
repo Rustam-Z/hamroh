@@ -567,3 +567,23 @@ def test_missing_file_with_example_present_logs_hint(tmp_path: Path, caplog) -> 
         "cp" in r.message and "plugins.json.example" in r.message
         for r in caplog.records
     )
+
+
+def test_audience_is_read_and_checked(tmp_path: Path) -> None:
+    # Given an MCP for private chats, one with no audience, and one with a wrong value
+    def entry(extra: str) -> str:
+        return (
+            '{"mcps": [{"name": "crm", "type": "http", "url": "http://x/mcp", '
+            f'"allowed_tools": ["mcp__crm"], "enabled": true{extra}}}]}}'
+        )
+
+    private, plain, bad = (tmp_path / n for n in ("p.json", "s.json", "b.json"))
+    private.write_text(entry(', "audience": "private"'))
+    plain.write_text(entry(""))
+    bad.write_text(entry(', "audience": true'))
+    # When they are loaded
+    # Then the audience is kept, shared is the default, and a wrong value is refused
+    assert load_plugins(private, env={}).mcps[0].audience == "private", "lost"
+    assert load_plugins(plain, env={}).mcps[0].audience == "shared", "bad default"
+    with pytest.raises(PluginsConfigError, match="audience must be one of"):
+        load_plugins(bad, env={})

@@ -12,6 +12,7 @@ import dataclasses
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, ClassVar
 from unittest.mock import AsyncMock
 
@@ -24,7 +25,10 @@ from hamroh.config import Config
 from hamroh.db.database import Database
 from hamroh.engine import Engine, EngineOptions
 from hamroh.engine.batching import split_batch, split_by_key, split_keyed
-from hamroh.mcp_server import _run_tool
+from hamroh.mcp_server import McpServer, _run_tool
+from hamroh.plugins import load_plugins
+from hamroh.privacy.wiring import build_private_spec
+from hamroh.startup import _build_external_mcp_config, _mcps_for
 from hamroh.models import ChatMessage, ControlAction
 from hamroh.privacy.sessions import SHARED, SessionStore, session_key
 from hamroh.privacy.switcher import SessionSetup, SessionSwitcher
@@ -124,6 +128,72 @@ def test_private_session_has_no_web_and_only_named_tools(tmp_path: Path) -> None
     )
     assert "You answer questions about the centre." in prompt_text, (
         "operator's private prompt missing"
+    )
+
+
+def test_each_chat_gets_only_the_mcps_meant_for_it(tmp_path: Path) -> None:
+    # Given plugins.json with an MCP for private chats only and one for shared chats
+    plugins_path = tmp_path / "plugins.json"
+    plugins_path.write_text(
+        json.dumps(
+            {
+                "mcps": [
+                    {
+                        "name": "crm",
+                        "type": "http",
+                        "url": "http://crm/mcp",
+                        "headers": {"Authorization": "Bearer ${CRM_TOKEN}"},
+                        "allowed_tools": ["mcp__crm"],
+                        "enabled": True,
+                        "audience": "private",
+                    },
+                    {
+                        "name": "github",
+                        "type": "http",
+                        "url": "http://gh/mcp",
+                        "allowed_tools": ["mcp__github"],
+                        "enabled": True,
+                    },
+                ]
+            }
+        )
+    )
+    plugins = load_plugins(plugins_path, env={"CRM_TOKEN": "t"})
+    shared_servers, shared_allowed = _build_external_mcp_config(
+        _mcps_for(plugins, "shared")
+    )
+    servers, allowed = _build_external_mcp_config(_mcps_for(plugins, "private"))
+    shared = _spec(
+        tmp_path,
+        hamroh_tool_names=("telegram_send_message",),
+        mcp_allowed_tools=tuple(shared_allowed),
+        private_mcp_servers=servers,
+        private_mcp_allowed_tools=tuple(allowed),
+    )
+    fake_mcp = SimpleNamespace(
+        tools=[SimpleNamespace(name="telegram_send_message", audience="both")],
+        write_mcp_config=McpServer.write_mcp_config.__get__(
+            SimpleNamespace(url="http://127.0.0.1:1/mcp")
+        ),
+    )
+    # Then a shared chat (a group) never gets the private MCP
+    assert set(shared_servers) == {"github"}, f"shared MCPs: {set(shared_servers)}"
+    assert "mcp__crm" not in shared_allowed, (
+        f"private data MCP leaked into shared chats: {shared_allowed}"
+    )
+    # When the private profile is built
+    private = build_private_spec(shared, fake_mcp, None)  # type: ignore[arg-type]
+    argv = build_argv(private)
+    # Then the private MCP is configured and allowed, the shared one is not
+    config = json.loads(private.mcp_config_path.read_text())["mcpServers"]
+    assert set(config) == {"hamroh", "crm"}, f"private MCP config: {set(config)}"
+    assert config["crm"]["headers"] == {"Authorization": "Bearer t"}, (
+        "the private MCP must keep its auth header"
+    )
+    allowed_argv = _flag(argv, "--allowedTools").split(",")
+    assert "mcp__crm" in allowed_argv, f"private MCP not allowed: {allowed_argv}"
+    assert "mcp__github" not in allowed_argv, (
+        f"a shared-only MCP leaked into a private chat: {allowed_argv}"
     )
 
 

@@ -14,7 +14,9 @@ tests green.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
 from pathlib import Path
 
 from .private_profile import (
@@ -176,6 +178,11 @@ class CcSpawnSpec:
     #: here, preserving today's "credentials missing → tools hidden"
     #: semantics.
     mcp_allowed_tools: tuple[str, ...] = ()
+    #: External MCP servers (``--mcp-config`` entries) a private chat's session
+    #: gets — the ``plugins.json`` entries with ``"audience"`` ``private`` or ``both`` — and
+    #: their ``--allowedTools`` entries. Empty: private chats get none.
+    private_mcp_servers: Mapping[str, Any] = field(default_factory=dict)
+    private_mcp_allowed_tools: tuple[str, ...] = ()
     #: Pre-rendered "available skills" block (name + description per skill),
     #: appended to the system prompt so the agent always knows what
     #: playbooks exist without calling ``skill_list`` — Agent Skills

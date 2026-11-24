@@ -1,8 +1,8 @@
 """The tool profile of a private chat's Claude session.
 
 A private session gets only what answering one person needs: its own hamroh
-tools (named exactly — no ``mcp__hamroh`` wildcard), the turn-end and task
-tools, nothing that reads or writes outside the chat. ``WebFetch`` and
+tools (named exactly — no ``mcp__hamroh`` wildcard), the external MCPs the
+operator gave ``"audience": "private"`` or ``"both"``, the turn-end and task tools, nothing that reads or writes outside the chat. ``WebFetch`` and
 ``WebSearch`` are gone because a prompt planted in data could otherwise send
 that data to any URL. Every hamroh tool the profile does not grant is denied by
 exact name: Claude Code lets a model reach tools listed in neither list.
@@ -36,11 +36,14 @@ def private_tool_lists(
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """``(allowed, disallowed)`` for a private session.
 
-    Allowed: the granted hamroh tools by exact name. Disallowed: the usual
+    Allowed: the granted hamroh tools by exact name, and the external MCPs
+    marked for private chats (``spec.mcp_allowed_tools``). Disallowed: the usual
     dangerous built-ins, the web and subagent built-ins, and every other
     hamroh tool by exact name.
     """
-    allowed = tuple(f"{_MCP_PREFIX}{name}" for name in spec.hamroh_tool_names)
+    allowed = tuple(f"{_MCP_PREFIX}{name}" for name in spec.hamroh_tool_names) + tuple(
+        spec.mcp_allowed_tools
+    )
     denied = (
         default_disallowed
         + PRIVATE_DENIED_BUILTINS

@@ -9,7 +9,9 @@ file-size split. ``__main__.py`` keeps the reminder loop and the
 
 from __future__ import annotations
 
+
 import asyncio
+import dataclasses
 import fcntl
 import importlib
 import logging
@@ -461,6 +463,14 @@ async def _start_mcp_server(
     return ctx, mcp
 
 
+def _mcps_for(plugins: Plugins, chats: str) -> Plugins:
+    """``plugins`` with only the MCPs whose audience covers ``chats``
+    (``"shared"`` or ``"private"``)."""
+    return dataclasses.replace(
+        plugins, mcps=tuple(m for m in plugins.mcps if m.audience in (chats, "both"))
+    )
+
+
 def _build_cc_spec(
     config: Config, plugins: Plugins, mcp: McpServer, stores: _Stores
 ) -> CcSpawnSpec:
@@ -474,7 +484,12 @@ def _build_cc_spec(
     tmpdir = Path(tempfile.mkdtemp(prefix="hamroh-"))
     schema_path = tmpdir / "schema.json"
     schema_path.write_text(schema_json())
-    extra_mcp, mcp_allowed_tools = _build_external_mcp_config(plugins)
+    extra_mcp, mcp_allowed_tools = _build_external_mcp_config(
+        _mcps_for(plugins, "shared")
+    )
+    private_mcp, private_mcp_allowed = _build_external_mcp_config(
+        _mcps_for(plugins, "private")
+    )
     mcp_config_path = mcp.write_mcp_config(
         tmpdir / "mcp.json",
         extra_servers=extra_mcp,
@@ -496,6 +511,8 @@ def _build_cc_spec(
         enable_bash=bool(plugins.tool_groups.get("bash", False)),
         enable_code=bool(plugins.tool_groups.get("code", False)),
         mcp_allowed_tools=tuple(mcp_allowed_tools),
+        private_mcp_servers=private_mcp,
+        private_mcp_allowed_tools=tuple(private_mcp_allowed),
         skills_index=render_skills_index(stores.skills),
         memory_index=render_memory_index(stores.memory),
         hamroh_tool_names=tuple(tool.name for tool in mcp.tools),

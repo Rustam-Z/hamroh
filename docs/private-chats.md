@@ -22,6 +22,7 @@ exactly as before, in the one shared session.
 | Turn | may mix several chats | only this chat's messages, never mixed |
 | Messages and tool log | `data/hamroh.db` | `data/private.db` — no tool can read it |
 | Tools | all enabled ones | only tools marked for private chats, plus sending a reply, reacting and the clock |
+| External MCPs (`plugins.json`) | the ones with `"audience"` `shared` (default) or `both` | only the ones with `"audience": "private"` or `"both"` |
 | Web search / fetch, browser | yes | no — a prompt hidden in data could send that data to any URL |
 | Memory notes, skills, database queries | yes | no — they are shared with every chat |
 | Replies | any chat | only this chat |

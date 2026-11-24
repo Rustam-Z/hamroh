@@ -54,6 +54,8 @@ _MCP_KEYS = frozenset(
         "type",
         "allowed_tools",
         "enabled",
+        # which chats get it: "shared" (default), "private" or "both"
+        "audience",
         # stdio
         "command",
         "args",
@@ -77,6 +79,9 @@ _MCP_TRANSPORTS = frozenset({"stdio", "http", "sse"})
 #: Per-transport key constraints.
 _STDIO_ONLY = frozenset({"command", "args", "env"})
 _REMOTE_ONLY = frozenset({"url", "headers"})
+
+#: Which chats an MCP serves; the same words as a hamroh tool's ``audience``.
+_MCP_AUDIENCES = frozenset({"shared", "private", "both"})
 
 #: Tool-group names recognised in ``tool_groups``.
 _TOOL_GROUP_KEYS = frozenset({"bash", "code", "subagents"})
@@ -111,6 +116,11 @@ class McpPluginSpec:
     name: str
     type: str
     allowed_tools: tuple[str, ...]
+    #: Which chats get this server, like a hamroh tool's ``audience``:
+    #: ``"shared"`` (default — private chats get no external MCP unless the
+    #: operator names it), ``"private"`` (only private chats — say, the
+    #: business's own system whose data must not reach a group) or ``"both"``.
+    audience: str = "shared"
     # stdio
     command: str | None = None
     args: tuple[str, ...] = ()
@@ -219,6 +229,7 @@ def _interp_stdio_mcp(
             name=name,
             type="stdio",
             allowed_tools=tuple(raw["allowed_tools"]),
+            audience=raw.get("audience", "shared"),
             command=raw["command"],
             args=tuple(args_out),
             env=env_out,
@@ -256,6 +267,7 @@ def _interp_remote_mcp(
             name=name,
             type=transport,
             allowed_tools=tuple(raw["allowed_tools"]),
+            audience=raw.get("audience", "shared"),
             url=url_sub,
             headers=headers_out,
         ),
@@ -401,6 +413,10 @@ def _check_remote_specifics(
 def _check_mcp_enabled(entry: dict[str, Any], name: str, path: Path) -> None:
     if not isinstance(entry["enabled"], bool):
         raise PluginsConfigError(f"{path}: mcps[{name!r}].enabled must be true/false")
+    if entry.get("audience", "shared") not in _MCP_AUDIENCES:
+        raise PluginsConfigError(
+            f"{path}: mcps[{name!r}].audience must be one of {sorted(_MCP_AUDIENCES)}"
+        )
 
 
 def _check_mcp_allowed_tools(entry: dict[str, Any], name: str, path: Path) -> None:
