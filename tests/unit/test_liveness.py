@@ -209,3 +209,23 @@ def test_last_event_at_is_initialized() -> None:
         worker = CcWorker(_spec(td_path), Config.for_test(td_path))
         assert hasattr(worker, "_last_event_at")
         assert isinstance(worker._last_event_at, float)
+
+
+@pytest.mark.asyncio
+async def test_send_after_long_idle_is_not_a_wedge(tmp_path: Path) -> None:
+    """Given hours of idle before a send, the new turn is not judged wedged
+    before CC has had a chance to emit its first event."""
+    # Given a running worker whose last stdout event was hours ago.
+    worker = CcWorker(_spec(tmp_path), Config.for_test(tmp_path))
+    worker._proc = MagicMock()
+    worker._proc.returncode = None
+    worker._proc.stdin.drain = MagicMock(return_value=asyncio.sleep(0))
+    worker._last_event_at = time.monotonic() - 46237
+    worker.heartbeat._last = time.monotonic() - 46237
+
+    # When a new turn is sent.
+    await worker.send("hello")
+
+    # Then the liveness check sees no wedge yet.
+    assert worker._current_turn is not None
+    assert worker._wedge_silence() is None

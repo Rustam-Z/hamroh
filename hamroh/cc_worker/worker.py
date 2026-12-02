@@ -498,6 +498,10 @@ class CcWorker(CcEventHandlerMixin):
         if self._proc is None or self._proc.stdin is None:
             raise RuntimeError("cc worker not started")
         self._current_turn = TurnResult()
+        # Start the liveness clock at the turn's start. Otherwise the idle gap
+        # before this send counts as mid-turn silence, and a poll landing
+        # before CC's first stdout event kills a healthy turn.
+        self._last_event_at = time.monotonic()
         self._awaiting_turn_init = True
         self._reset_tool_error_state()
         log_cc_user(text)
