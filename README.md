@@ -107,7 +107,7 @@ Read more in [docs/documentation.md](docs/documentation.md#run-your-own-agent).
 A quick tour — the full per-tool surface (args, limits, rails) is in [docs/tools.md](docs/tools.md).
 
 - **Communication & media:** send / reply / edit / delete, reactions, polls; render HTML and LaTeX to PNG; read inbound photos (vision), text-like docs, and PDFs.
-- **Memory:** persistent markdown addressed by full path (list / search / read / write / append), 64 KiB/file, read-before-write, survives restarts. One store: a **git-tracked** `memories/...` folder the bot reads, searches, writes, and appends to — and that you can commit and curate. See [`memories/README.md`](memories/README.md).
+- **Memory:** persistent markdown addressed by full path (list / search / read / write / append), 64 KiB/file, read-before-overwrite (appends need no read), survives restarts. One store: a **git-tracked** `memories/...` folder the bot reads, searches, writes, and appends to — and that you can commit and curate. See [`memories/README.md`](memories/README.md).
 - **Search & history:** web search / fetch (no internal URLs) and read-only SQL SELECTs on the chat database.
 - **Browser:** drives a real headless Chromium for pages `WebFetch` can't reach — navigate, click, fill, read, screenshot, download. On by default.
 - **Scheduling:** one-shot + cron reminders, plus git-tracked custom reminders in `default-reminders.json`. Daily self-reflection (on by default) that proposes durable rules for your approval.

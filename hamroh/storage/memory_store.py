@@ -326,7 +326,9 @@ class MemoryStore:
         (frontmatter-less) file — the first append migrates a legacy file
         onto the template.
 
-        Same path safety + read-before-write rules as :meth:`write`. The
+        Same path safety as :meth:`write`, but no read-before-write rule: an
+        append only adds text and refreshes the description, so it can't lose
+        notes, and skipping the read saves the model a full step. The
         post-append size must still fit within :data:`MAX_MEMORY_BYTES`.
         """
         path = self.resolve_path(relative)
@@ -351,8 +353,7 @@ class MemoryStore:
     def _existing_name_and_body(self, path: Path, relative: str) -> tuple[str, str]:
         """Return ``(name, body)`` for an append target.
 
-        For an existing file the read-before-write gate applies and the
-        current frontmatter is parsed: a templated file yields its stored
+        For an existing file the current frontmatter is parsed: a templated file yields its stored
         ``name`` and body, a legacy file keeps its whole content as the body.
         A brand-new file starts empty. ``name`` falls back to the filename
         stem when the file has no frontmatter ``name``.
@@ -360,11 +361,6 @@ class MemoryStore:
         fallback_name = Path(relative).stem or relative
         if not path.exists():
             return fallback_name, ""
-        if path not in self._read_paths:
-            raise MemoryPathError(
-                f"refusing to append to {relative}: must call memory_read "
-                "first in this session (read-before-write invariant)"
-            )
         if not path.is_file():
             raise MemoryPathError(f"{relative} exists but is not a regular file")
         existing = path.read_text(encoding="utf-8", errors="replace")

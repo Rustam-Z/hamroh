@@ -6,7 +6,7 @@ the filesystem (security invariant 5). All four tools route through
 
 - path traversal protection (no ``..``, no absolute paths, no symlinks)
 - 64 KiB per-file cap
-- read-before-write for any file that already exists
+- read-before-overwrite for any file that already exists (appends are exempt)
 
 There is intentionally no ``delete_memory`` tool. If the agent wants to
 "forget" something it has to overwrite it; actually removing files
@@ -222,8 +222,8 @@ class AppendMemoryTool(BaseTool[AppendMemoryArgs]):
         "description (kept in frontmatter) so memory_list always reflects the "
         "latest content. The file's name is preserved (or derived from the "
         "filename for a new/legacy file — the first append adds frontmatter). "
-        "New total must stay under 64 KiB. If the file already exists you MUST "
-        "call memory_read on it first in the same session. Appends go to "
+        "New total must stay under 64 KiB. No memory_read needed first — an "
+        "append can't lose what is already there. Appends go to "
         "'memories/...'. Useful for journals, running notes, conversation logs."
     )
     args_model = AppendMemoryArgs

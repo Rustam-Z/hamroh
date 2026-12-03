@@ -179,10 +179,18 @@ def test_append_migrates_legacy_file(store: MemoryStore) -> None:
     assert "entry 1" in text and "entry 2" in text, "old + new body must both survive"
 
 
-def test_append_without_read_is_rejected(store: MemoryStore) -> None:
-    (store.root / "journal.md").write_text("existing")
-    with pytest.raises(MemoryPathError, match="read-before-write"):
-        store.append("memories/journal.md", "more", "desc")
+def test_append_without_read_keeps_existing_text(store: MemoryStore) -> None:
+    """Given a note never read this session, appending to it saves a model step."""
+    # Given an existing note.
+    store.write("memories/journal.md", mem("entry 1\n"))
+    fresh = MemoryStore(store.root)  # a new session: nothing read yet
+
+    # When the model appends without reading first.
+    fresh.append("memories/journal.md", "entry 2\n", "journal summary")
+
+    # Then both entries are there.
+    text = (store.root / "journal.md").read_text()
+    assert "entry 1" in text and "entry 2" in text, f"append lost text: {text!r}"
 
 
 def test_append_respects_total_cap(store: MemoryStore) -> None:

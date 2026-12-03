@@ -1304,7 +1304,7 @@ hamroh/
 │       ├── telegram_send_memory_document.py # send a memory file as a Telegram document
 │       ├── render_html.py      # HTML → PNG via headless Chromium (network blocked)
 │       ├── telegram_send_photo.py       # send a render as an inline Telegram photo
-│       ├── memory.py           # list/read/write/append memory (read-before-write)
+│       ├── memory.py           # list/read/write/append memory (read-before-overwrite)
 │       ├── instructions.py     # read/append project.md (owner-only by prompt policy)
 │       ├── skills.py           # list/read agent skill playbooks under skills/
 │       ├── telegram_create_poll.py      # send poll / quiz

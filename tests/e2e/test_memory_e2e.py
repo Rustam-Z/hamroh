@@ -273,8 +273,9 @@ async def test_memory_description_refreshed_when_fact_added_dm(
     given  a memory doc on disk whose description describes only its old
            content, unread by the bot this session
     when   the owner asks the bot to add a new, unrelated fact to that file
-    then   the fact lands in the body, the description no longer reads as the
-           seeded one, and the bot read the file before writing it.
+    then   the fact lands in the body, the old content stays, and the
+           description no longer reads as the seeded one. An append needs no
+           memory_read first (it can't lose text), so none is required here.
     """
     # given — a doc whose description advertises only the launch date
     codeword = new_sentinel("CHERRY")
@@ -306,14 +307,10 @@ async def test_memory_description_refreshed_when_fact_added_dm(
         f"{_STALE_DESCRIPTION!r} after {fact!r} was added"
     )
 
-    # then — it landed via a memory write tool, after reading the file first
+    # then — it landed via a memory write tool
     tools = {row["tool_name"] for row in tool_calls_since(hamroh_sut.db_path, since)}
     assert tools & _MEMORY_WRITE_TOOLS, (
         f"the fact reached disk without {sorted(_MEMORY_WRITE_TOOLS)}; "
-        f"tools used: {sorted(tools)}"
-    )
-    assert "memory_read" in tools, (
-        f"bot updated {project_path} without reading it first; "
         f"tools used: {sorted(tools)}"
     )
 
