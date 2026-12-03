@@ -68,5 +68,10 @@ COPY default-reminders.json.example default-reminders.json* ./
 # Data directory (mount as volume)
 VOLUME /app/data
 
+# Keep npm's cache in the data volume, so `npx -y` MCP servers (GitHub,
+# GitLab…) are downloaded once, not again on every container start, which
+# made the first reply after a restart several seconds slower per MCP.
+ENV npm_config_cache=/app/data/npm-cache
+
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["python", "-m", "hamroh"]
