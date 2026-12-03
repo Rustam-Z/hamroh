@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from typing import Literal, Protocol
 
 from telegram import Update
+from telegram.error import BadRequest, NetworkError, TelegramError
 from telegram.ext import (
     AIORateLimiter,
     Application,
@@ -49,6 +50,21 @@ from .attachments import _process_attachments
 from .commands import OwnerCommand, OwnerCommandsMixin
 
 log = logging.getLogger("hamroh.telegram_io")
+
+
+def _on_polling_error(exc: TelegramError) -> None:
+    """Log a polling error; the updater retries on its own either way.
+
+    A dropped connection is a short network blip that heals on the next poll,
+    so it is a warning (no owner DM). Anything else, e.g. ``Conflict`` from a
+    second bot instance polling, stays an error so the owner hears about it.
+    ``BadRequest`` subclasses ``NetworkError`` in python-telegram-bot but is a
+    real fault, so it stays an error too.
+    """
+    if isinstance(exc, NetworkError) and not isinstance(exc, BadRequest):
+        log.warning("telegram polling network error, retrying: %s", exc)
+        return
+    log.error("telegram polling failed, retrying: %s", exc)
 
 
 class EnginePort(Protocol):
@@ -466,6 +482,7 @@ class TelegramDispatcher(OwnerCommandsMixin, PrivateUsersMixin):
                 "callback_query",
                 "message_reaction",
             ],
+            error_callback=_on_polling_error,
         )
         log.info("telegram dispatcher polling")
 
