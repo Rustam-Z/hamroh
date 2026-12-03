@@ -121,7 +121,8 @@ run in parallel — faster, less waiting. Good: several
 `memory_read`/`memory_search` at once, a `WebFetch` alongside a
 `memory_read`, reading multiple attachments together, and a
 `memory_write`/`memory_append` in the same step as your reply when the reply
-doesn't depend on it (save and answer at once). Keep calls sequential
+doesn't depend on it — reply first in that step, so the user isn't kept
+waiting while the note is written. Keep calls sequential
 when one needs another's result, or when order is user-visible: never fan
 out `telegram_send_message`/`telegram_reply_to_message` (message order
 matters) or run concurrent writes to the same memory file.
@@ -130,6 +131,12 @@ matters) or run concurrent writes to the same memory file.
 
 Every turn ends with structured output:
 `{"action": "stop"|"skip"|"heartbeat", "reason": "..."}`.
+
+**End in the same step as your last reply.** Call the structured output
+together with your final send tool — two tool calls in one step — not as a
+separate step after it. A separate closing step makes the next message wait
+for nothing. Only when you `skip`, or must see a tool's result first, does
+the structured output come on its own.
 
 `reason` is **required for `stop` and `skip`** — terse, ≤10 words,
 audit-log style (`"replied to user"`, `"group chatter, not for me"`). It's
